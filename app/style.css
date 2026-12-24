@@ -1,0 +1,139 @@
+/* Un accordéon laqué : fond grenat, boutons de nacre, filets de laiton. */
+:root {
+  --laque: #4a0f1c;
+  --laque-sombre: #330a13;
+  --laque-claire: #6b1a2b;
+  --nacre: #f6f1f3;
+  --nacre-ombre: #cfc3c9;
+  --encre: #2b0a11;
+  --laiton: #f2c14e;
+}
+* { box-sizing: border-box; margin: 0; }
+html { background: var(--laque); }
+body {
+  color: var(--nacre);
+  font: 600 1rem/1.2 system-ui, sans-serif;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 480px;
+  min-height: 100vh;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+}
+button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  border-radius: 10px;
+  min-height: 48px;
+  padding: 0 8px;
+  background: var(--laque-claire);
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:focus-visible { outline: 3px solid var(--laiton); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.rythmes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.rythmes button { padding: 0 2px; font-size: .9375rem; }
+[aria-pressed="true"] { background: var(--laiton); color: var(--encre); }
+
+.reglages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.reglage {
+  display: grid;
+  grid-template-columns: 48px 1fr 48px;
+  align-items: center;
+  text-align: center;
+  background: var(--laque-sombre);
+  border-radius: 10px;
+}
+.reglage span { grid-column: 1 / -1; padding-top: 6px; font-size: .875rem; font-weight: 500; }
+.reglage button { background: none; font-size: 1.75rem; }
+.reglage output { font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.choix { display: grid; grid-template-columns: .9fr 1.45fr 1.15fr; gap: 8px; }
+.choix label {
+  display: grid;
+  min-width: 0;
+  padding-top: 6px;
+  text-align: center;
+  font-size: .875rem;
+  font-weight: 500;
+  background: var(--laque-sombre);
+  border-radius: 10px;
+}
+.choix select {
+  width: 100%;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--laiton);
+  font: 600 1rem/1.2 system-ui, sans-serif;
+  text-align: center;
+  text-align-last: center;
+  -webkit-appearance: none;
+  appearance: none;
+  cursor: pointer;
+}
+.choix select:focus-visible { outline: 3px solid var(--laiton); outline-offset: 2px; }
+.choix option { color: var(--encre); background: var(--nacre); }
+
+.voyants { display: flex; justify-content: center; gap: 14px; height: 12px; }
+.voyants i { width: 12px; height: 12px; border-radius: 50%; background: var(--laque-sombre); }
+.voyants i.allume { background: var(--laiton); }
+
+.accords {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: 1.5fr 1fr 1fr;
+  gap: 10px;
+  min-height: 225px;
+}
+.accords button {
+  color: var(--encre);
+  background: linear-gradient(160deg, #fff, var(--nacre) 45%, var(--nacre-ombre));
+  border-radius: 18px;
+  box-shadow: 0 4px 0 var(--laque-sombre);
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+.accords button:nth-child(-n+3) { font-size: 2rem; }
+.accords button[aria-pressed="true"] {
+  background: var(--laiton);
+  box-shadow: none;
+  transform: translateY(4px);
+}
+
+.etat { min-height: 1.2em; text-align: center; font-size: .9375rem; font-weight: 500; }
+.commandes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.commandes button { min-height: 60px; font-size: 1.0625rem; }
+
+.credits { padding: 4px; text-align: center; font-size: .8125rem; font-weight: 400; color: var(--nacre-ombre); }
+
+/* Téléphone couché : accords à droite, réglages à gauche. */
+@media (orientation: landscape) and (max-height: 520px) {
+  main {
+    display: grid;
+    max-width: none;
+    grid-template-columns: minmax(300px, 2fr) 3fr;
+    grid-template-rows: auto auto auto auto 1fr auto auto;
+    gap: 8px 16px;
+    padding-left: max(12px, env(safe-area-inset-left));
+    padding-right: max(12px, env(safe-area-inset-right));
+  }
+  main > * { grid-column: 1; }
+  .accords { grid-column: 2; grid-row: 1 / -1; }
+  .commandes { grid-row: 6; }
+}

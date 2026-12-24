@@ -1,0 +1,17 @@
+{
+  "name": "Accordéon d'accompagnement",
+  "short_name": "Accordéon",
+  "description": "Accompagner le chant à l'accordéon, un accord à la fois.",
+  "lang": "fr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#4a0f1c",
+  "theme_color": "#4a0f1c",
+  "icons": [
+    { "src": "icones/192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/masque-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

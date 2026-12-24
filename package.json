@@ -4,6 +4,8 @@
   "description": "Accordéon : app web dédiée au son d'accordéon musette (statique, sans étape de build)",
   "type": "module",
   "scripts": {
-    "serve": "python -m http.server 8010"
+    "serve": "python -m http.server 8010",
+    "test": "node --test",
+    "sceller": "node outils/sceller.js"
   }
 }
