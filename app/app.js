@@ -1,14 +1,15 @@
-import { accordsDuTon, nomTon, MAINS_DROITES, RYTHMES } from './musique.js';
+import { accordsDuTon, nomParle, nomTon, MAINS_DROITES, RYTHMES } from './musique.js';
 import { SONS } from './sons.js';
 import { Moteur } from './moteur.js';
-import { ajuster, enMesures, morceauxDe, reglagesDe, suiteDepuis } from './morceaux.js';
+import { ajuster, avancer, morceauxDe, reglagesDe, suiteDepuis } from './morceaux.js';
 import { ouvrirCarnet } from './carnet.js';
+import { auToucher, el, fermableAutour, informer, repeter, surRetour, taire } from './interface.js';
 import { preparerHorsConnexion, preparerInstallation } from './installation.js';
 
 const $ = id => document.getElementById(id);
 const CLE = 'accordeon';
 
-const reglages = { rythme: 'valse', ton: 0, mode: 'majeur', son: 'musette', droite: 'tenue', tempos: {} };
+const reglages = { rythme: 'valse', ton: 0, mode: 'majeur', son: 'musette', droite: 'tenue', tempos: {}, touches: 0, sansInvitation: false };
 try { Object.assign(reglages, JSON.parse(localStorage.getItem(CLE))); } catch { /* réglages d'origine */ }
 if (!RYTHMES[reglages.rythme]) reglages.rythme = 'valse';
 if (!SONS[reglages.son]) reglages.son = 'musette';
@@ -25,15 +26,9 @@ const reveiller = () => { if (ctx.state !== 'running') ctx.resume(); };
 ['pointerdown', 'pointerup', 'click', 'keydown'].forEach(e => document.addEventListener(e, reveiller, true));
 
 let accords = [];
-let guide = null; // morceau en cours : { morceau, liste, rang, depuis, avant }
+let guide = null; // morceau en cours : { morceau, liste, place, rang, avant }
 let trace = [], dernierJeu = null; // accords touchés en jeu libre, pour en faire un morceau
 const tempo = () => reglages.tempos[reglages.rythme] ?? RYTHMES[reglages.rythme].tempo;
-
-// Réagit dès que le doigt se pose, et reste utilisable au clavier.
-function auToucher(bouton, action) {
-  bouton.addEventListener('pointerdown', e => { if (e.button === 0) action(); });
-  bouton.addEventListener('click', e => { if (e.detail === 0) action(); });
-}
 
 for (const [cle, r] of Object.entries(RYTHMES)) {
   if (r.enMorceau) continue;
@@ -46,8 +41,9 @@ for (const [cle, r] of Object.entries(RYTHMES)) {
 for (let i = 0; i < 9; i++) {
   const b = document.createElement('button');
   auToucher(b, () => {
-    if (guide) return toucherEnGuide(i);
+    if (guide) return toucherEnMorceau(i);
     noter(i);
+    if (reglages.touches < 9) { reglages.touches++; garder(); }
     moteur.jouer(accords[i]);
     garderEcranAllume();
     suivre();
@@ -57,27 +53,27 @@ for (let i = 0; i < 9; i++) {
 
 function noter(place) {
   if (!moteur.enJeu) trace = [];
-  trace.push({ place, position: moteur.enJeu ? moteur.positionAppui : 0 });
+  trace.push({ place, quand: performance.now() });
 }
-// À appeler avant d'arrêter le moteur, tant que la position est connue.
+// À appeler avant d'arrêter le moteur.
 function retenirJeu() {
   if (guide || !moteur.enJeu) return;
-  const suite = suiteDepuis(trace, moteur.position);
+  const suite = suiteDepuis(trace);
   if (suite.length > 1) dernierJeu = { nom: '', rythme: reglages.rythme, ton: reglages.ton, mode: reglages.mode, tempo: tempo(), suite };
 }
 
-// Jeu guidé : les accords sont dans l'ordre, mais chacun ne part qu'au toucher.
-function ouvrirMorceau(morceau, liste = null) {
+// Un morceau ouvert affiche sa progression au-dessus des accords. On joue comme d'habitude.
+function ouvrirMorceau(morceau, liste = null, place = 0) {
   moteur.arreter();
   const avant = guide?.avant ?? structuredClone(reglages);
   const { ton, tempo: vitesse } = reglagesDe(morceau);
-  guide = { morceau, liste, rang: -1, depuis: 0, avant };
+  guide = { morceau, liste, place, rang: -1, avant };
   Object.assign(reglages, { rythme: morceau.rythme, ton, mode: morceau.mode, tempos: { ...reglages.tempos, [morceau.rythme]: vitesse } });
   installerReglages();
   montrerJeu();
 }
 function quitterMorceau() {
-  moteur.arreter();
+  if (!guide) return;
   const { son, droite } = reglages;
   Object.assign(reglages, guide.avant, { son, droite });
   guide = null;
@@ -91,55 +87,49 @@ function installerReglages() {
 }
 function jouerRang(rang) {
   guide.rang = rang;
-  guide.depuis = moteur.enJeu ? moteur.positionAppui : 0;
-  moteur.jouer(accords[guide.morceau.suite[rang][0]]);
+  moteur.jouer(accords[guide.morceau.suite[rang]]);
   garderEcranAllume();
   suivre();
 }
-// L'accord attendu fait avancer le morceau ; un autre se joue sans perdre sa place.
-function toucherEnGuide(place) {
-  guide.fini = false;
-  if (guide.morceau.suite[rangSuivant()][0] === place) return jouerRang(rangSuivant());
+// Le repère suit quand on joue la progression ; un autre accord se joue sans le déplacer.
+function toucherEnMorceau(place) {
   if (!moteur.enJeu) guide.rang = -1;
+  const rang = avancer(guide.morceau.suite, guide.rang, place);
+  if (rang !== null) return jouerRang(rang);
   moteur.jouer(accords[place]);
   garderEcranAllume();
   suivre();
 }
-const rangSuivant = () => (moteur.enJeu ? (guide.rang + 1) % guide.morceau.suite.length : 0);
-function morceauSuivant() {
-  if (!guide.liste) return null;
-  const tous = morceauxDe(guide.liste);
-  return tous[guide.place + 1] ?? null;
-}
+const voisin = pas => (guide?.liste ? morceauxDe(guide.liste)[guide.place + pas] : null);
 
+// Jeu libre ← Morceaux ← un morceau : le retour remonte toujours d'un cran.
 function montrerJeu() {
+  taire();
   $('vue-carnet').hidden = true;
   $('vue-jeu').hidden = false;
   scrollTo(0, 0);
+  surRetour(guide ? montrerCarnet : null);
   afficher();
 }
 function montrerCarnet() {
   retenirJeu();
   moteur.arreter();
+  quitterMorceau();
   suivre();
   $('vue-jeu').hidden = true;
   $('vue-carnet').hidden = false;
   ouvrirCarnet({
-    jouer: (m, liste) => { ouvrirMorceau(m, liste); guide.place = 0; afficher(); },
+    jouer: ouvrirMorceau,
+    ecouter: accord => moteur.essayer(accord),
     fermer: montrerJeu,
     dernierJeu: () => dernierJeu,
+    oublierJeu: () => { dernierJeu = null; },
   });
 }
 $('ouvrir-morceaux').onclick = montrerCarnet;
-$('quitter-morceau').onclick = quitterMorceau;
-auToucher($('suivant'), () => {
-  const autre = !moteur.enSon && guide.fini && morceauSuivant();
-  if (!autre) { guide.fini = false; return jouerRang(rangSuivant()); }
-  const { liste, place } = guide;
-  ouvrirMorceau(autre, liste);
-  guide.place = place + 1;
-  afficher();
-});
+for (const [id, pas] of [['morceau-precedent', -1], ['morceau-suivant', 1]]) {
+  $(id).onclick = () => ouvrirMorceau(voisin(pas), guide.liste, guide.place + pas);
+}
 
 function changerTon(ton, mode) {
   const place = accords.indexOf(moteur.accord);
@@ -162,92 +152,98 @@ function changerTempo(pas) {
   afficher();
   garder();
 }
-$('ton-moins').onclick = () => changerTon(reglages.ton - 1, reglages.mode);
-$('ton-plus').onclick = () => changerTon(reglages.ton + 1, reglages.mode);
-$('mode').onchange = e => changerTon(reglages.ton, e.target.value);
-for (const [cle, nom] of Object.entries(SONS)) $('son').add(new Option(nom, cle));
-for (const [cle, nom] of Object.entries(MAINS_DROITES)) $('droite').add(new Option(nom, cle));
-$('son').onchange = e => { reglages.son = e.target.value; preparer(); garder(); };
-$('droite').onchange = e => { reglages.droite = e.target.value; moteur.changerDroite(reglages.droite); garder(); };
-$('tempo-moins').onclick = () => changerTempo(-4);
-$('tempo-plus').onclick = () => changerTempo(4);
-$('finir').onclick = () => { retenirJeu(); if (guide) guide.fini = true; moteur.finir(accords[1]); suivre(); };
-auToucher($('arreter'), () => { retenirJeu(); if (guide) guide.fini = true; moteur.arreter(); suivre(); });
+repeter($('ton-moins'), () => changerTon(reglages.ton - 1, reglages.mode));
+repeter($('ton-plus'), () => changerTon(reglages.ton + 1, reglages.mode));
+repeter($('tempo-moins'), () => changerTempo(-4));
+repeter($('tempo-plus'), () => changerTempo(4));
+
+// Fenêtres. La musique continue derrière : on entend ce qu'on règle.
+for (const d of document.querySelectorAll('dialog')) {
+  fermableAutour(d);
+  d.querySelector('.fermer').onclick = () => d.close();
+}
+$('ouvrir-reglages').onclick = () => $('reglages').showModal();
+$('ouvrir-aide').onclick = () => { $('reglages').close(); $('aide').showModal(); };
+
+function choix(cle, options, changer) {
+  $(`choix-${cle}`).append(el('div', { className: 'pastilles' }, ...Object.entries(options).map(([valeur, nom]) => {
+    const entree = el('input', { type: 'radio', name: cle, value: valeur, onchange: () => changer(valeur) });
+    return el('label', {}, entree, el('span', { textContent: nom }));
+  })));
+}
+choix('son', SONS, son => { reglages.son = son; garder(); preparer(true); });
+choix('droite', MAINS_DROITES, droite => { reglages.droite = droite; moteur.changerDroite(droite); garder(); });
+choix('mode', { majeur: 'Majeur (gai)', mineur: 'Mineur (triste)' }, mode => changerTon(reglages.ton, mode));
+
+$('finir').onclick = () => { retenirJeu(); moteur.finir(accords[1]); suivre(); };
+auToucher($('arreter'), () => { retenirJeu(); moteur.arreter(); suivre(); });
 
 function afficher() {
-  const { mesure } = RYTHMES[reglages.rythme];
+  const { mesure, min, max } = RYTHMES[reglages.rythme];
   $('ton').textContent = nomTon(reglages.ton, reglages.mode);
-  $('mode').value = reglages.mode;
-  $('son').value = reglages.son;
-  $('droite').value = reglages.droite;
+  for (const cle of ['son', 'droite', 'mode']) for (const e of document.getElementsByName(cle)) e.checked = e.value === reglages[cle];
   $('tempo').textContent = tempo();
+  $('tempo-moins').disabled = tempo() <= min;
+  $('tempo-plus').disabled = tempo() >= max;
   for (const b of $('rythmes').children) b.setAttribute('aria-pressed', b.dataset.cle === reglages.rythme);
-  [...$('accords').children].forEach((b, i) => { b.textContent = accords[i].nom; });
+  [...$('accords').children].forEach((b, i) => { b.textContent = accords[i].nom; b.setAttribute('aria-label', nomParle(accords[i])); });
   $('voyants').innerHTML = '<i></i>'.repeat(mesure);
-  for (const id of ['rythmes', 'choix']) $(id).hidden = !!guide;
-  for (const id of ['titre-morceau', 'guide']) $(id).hidden = !guide;
-  $('vue-jeu').classList.toggle('guidee', !!guide);
+  for (const id of ['rythmes', 'voyants', 'choix-mode']) $(id).hidden = !!guide;
+  for (const id of ['titre-morceau', 'progression']) $(id).hidden = !guide;
+  $('vue-jeu').classList.toggle('morceau', !!guide);
+  $('ouvrir-morceaux').textContent = guide ? '‹ Morceaux' : 'Morceaux';
   if (guide) {
-    guide.montre = null;
+    guide.debut = null;
+    for (const [id, pas, texte] of [['morceau-precedent', -1, 'précédent'], ['morceau-suivant', 1, 'suivant']]) {
+      const autre = voisin(pas);
+      $(id).hidden = !guide.liste;
+      $(id).disabled = !autre;
+      $(id).setAttribute('aria-label', autre ? `Morceau ${texte} : ${autre.nom}` : `Pas de morceau ${texte}`);
+    }
     $('nom-morceau').textContent = guide.morceau.nom;
-    $('place-liste').textContent = guide.liste ? `${guide.liste.nom} : ${guide.place + 1} sur ${morceauxDe(guide.liste).length}` : '';
+    $('place-liste').textContent = guide.liste ? `${guide.liste.nom}, ${guide.place + 1} sur ${morceauxDe(guide.liste).length}` : '';
   }
   suivre();
 }
 
-function preparer() {
+function preparer(faireEntendre = false) {
   const dire = texte => { message = texte; suivre(); };
   dire('Préparation du son…');
   moteur.preparer(accords, reglages.son, part => dire(part < 1 ? `Préparation du son… ${Math.round(part * 100)} %` : ''))
+    .then(() => { if (faireEntendre) moteur.essayer(accords[1]); suivre(); })
     .catch(() => {
       // Pas de réseau, par exemple : on garde le son qui marchait.
       reglages.son = moteur.son;
       garder();
       afficher();
-      dire('Ce son n’a pas pu être chargé.');
-      setTimeout(() => { if (message.startsWith('Ce son')) dire(''); }, 4000);
+      dire('');
+      informer('Ce son n’a pas pu être chargé. L’app garde le précédent.');
     });
 }
 
+const PAR_LIGNE = 7, LIGNES = 3;
 function suivreMorceau() {
-  const { suite } = guide.morceau, enJeu = moteur.enJeu && guide.rang >= 0 && !guide.fini;
-  const rang = enJeu ? guide.rang : -1;
-  const attendu = suite[rangSuivant()][0];
-  [...$('accords').children].forEach((b, i) => b.classList.toggle('attendu', i === attendu));
-  if (guide.montre !== rang) {
-    guide.montre = rang;
-    // L'accord précédent, celui en cours et les trois suivants : rien à faire défiler.
-    const debut = Math.min(Math.max(0, rang - 1), Math.max(0, suite.length - 5));
-    $('suite').replaceChildren(...suite.slice(debut, debut + 5).map(([place, n], k) => {
-      const b = document.createElement('button'), fois = document.createElement('small'), i = debut + k;
-      fois.textContent = `×${enMesures(n)}`;
-      b.append(accords[place].nom, fois);
-      b.setAttribute('aria-label', `${accords[place].nom}, ${enMesures(n)} mesure${n >= 2 ? 's' : ''}`);
-      b.setAttribute('aria-current', i === rang);
-      b.onclick = () => { guide.fini = false; jouerRang(i); };
+  const { suite } = guide.morceau, rang = moteur.enJeu ? guide.rang : -1;
+  // Presque toujours, tout le morceau est visible ; un très long avance d'une ligne à la fois.
+  const lignes = Math.ceil(suite.length / PAR_LIGNE), ligne = Math.floor(Math.max(0, rang) / PAR_LIGNE);
+  const debut = Math.max(0, Math.min(ligne - 1, lignes - LIGNES)) * PAR_LIGNE;
+  if (guide.debut !== debut) {
+    guide.debut = debut;
+    $('progression').replaceChildren(...suite.slice(debut, debut + PAR_LIGNE * LIGNES).map((place, i) => {
+      const b = document.createElement('button');
+      b.textContent = accords[place].nom;
+      b.setAttribute('aria-label', nomParle(accords[place]));
+      auToucher(b, () => jouerRang(debut + i));
       return b;
     }));
   }
-  let part = 0, quand = 'Toucher pour commencer', nom = accords[suite[0][0]].nom;
-  if (enJeu) {
-    const n = suite[rang][1], ecoule = Math.max(0, moteur.position - guide.depuis), reste = Math.ceil(n - ecoule - .05);
-    part = Math.min(1, Math.max(0, ecoule / n));
-    nom = accords[suite[rangSuivant()][0]].nom;
-    quand = reste > 0 ? `Dans ${reste} mesure${reste > 1 ? 's' : ''}` : 'Maintenant';
-    if (rang === suite.length - 1) quand += ', on reprend au début';
-  } else if (moteur.enSon && guide.fini) {
-    quand = 'Fin du morceau';
-  } else if (guide.fini && morceauSuivant()) {
-    quand = 'Morceau suivant';
-    nom = morceauSuivant().nom;
-  }
-  $('suivant').style.setProperty('--part', part.toFixed(3));
-  $('suivant').classList.toggle('titre', quand === 'Morceau suivant');
-  if ($('suivant-quand').textContent !== quand) $('suivant-quand').textContent = quand;
-  if ($('suivant-nom').textContent !== nom) $('suivant-nom').textContent = nom;
+  [...$('progression').children].forEach((b, i) => {
+    const ici = String(debut + i === rang);
+    if (b.getAttribute('aria-current') !== ici) b.setAttribute('aria-current', ici);
+  });
 }
 
-let boucle = 0, message = '', annonce = '', nouvelleVersion = false;
+let boucle = 0, message = '', nouvelleVersion = false, installable = false;
 function suivre() {
   cancelAnimationFrame(boucle);
   const temps = moteur.tempsCourant;
@@ -257,10 +253,16 @@ function suivre() {
     if (b.getAttribute('aria-pressed') !== actif) b.setAttribute('aria-pressed', actif);
   });
   if (guide) suivreMorceau();
-  $('mettre-a-jour').hidden = !nouvelleVersion || moteur.enSon;
+  $('mettre-a-jour').hidden = !nouvelleVersion || moteur.enSon || !!guide;
+  // L'installation se propose une fois l'app essayée, et jamais par-dessus la musique.
+  $('invitation').hidden = !installable || reglages.sansInvitation || reglages.touches < 3 || nouvelleVersion || moteur.enSon || !!guide;
   $('finir').disabled = !moteur.enJeu;
   $('arreter').disabled = !moteur.enSon;
-  const texte = message || annonce || (moteur.enJeu || guide ? '' : 'Touchez un accord pour commencer.');
+  const texte = message
+    || (moteur.finit ? 'Fin de la chanson…' : '')
+    || (!moteur.enJeu ? 'Touchez un accord pour commencer.' : '')
+    || (reglages.touches < 4 && !guide ? 'Touchez un autre accord pour changer.' : '');
+  $('etat').setAttribute('aria-busy', !!message); // les pourcentages ne sont pas lus à voix haute
   if ($('etat').textContent !== texte) $('etat').textContent = texte;
   if (moteur.enSon) boucle = requestAnimationFrame(suivre);
   else libererEcran();
@@ -289,8 +291,17 @@ accords = accordsDuTon(reglages.ton, reglages.mode);
 afficher();
 preparer();
 
-preparerInstallation();
-preparerHorsConnexion(
-  texte => { annonce = texte; suivre(); setTimeout(() => { annonce = ''; suivre(); }, 8000); },
-  installer => { nouvelleVersion = true; $('mettre-a-jour').onclick = installer; suivre(); },
-);
+const installer = preparerInstallation(possible => {
+  installable = possible;
+  $('installer-reglages').hidden = !possible;
+  suivre();
+});
+$('installer').onclick = installer;
+$('installer-reglages').onclick = () => { $('reglages').close(); installer(); };
+$('plus-tard').onclick = () => {
+  reglages.sansInvitation = true;
+  garder();
+  suivre();
+  informer('L’installation reste possible dans «\u00a0Son et réglages\u00a0».');
+};
+preparerHorsConnexion(informer, mettreAJour => { nouvelleVersion = true; $('mettre-a-jour').onclick = mettreAJour; suivre(); });

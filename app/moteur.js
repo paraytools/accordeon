@@ -17,7 +17,6 @@ export class Moteur {
     this.droite = 'tenue';
     this.ligne = { midi: null, sens: 1 };
     this.numero = 0; // mesure en cours dans la phrase
-    this.debuts = []; // instant où commence chaque mesure depuis le départ
     this.accord = null;
     this.enJeu = false;
     this.coups = []; // coups programmés ou en train de sonner
@@ -214,7 +213,6 @@ export class Moteur {
       this.enJeu = true;
       this.rang = 0;
       this.numero = 0;
-      this.debuts = [];
       this.prochain = t + .01;
       this.neuf = true;
       this.horloge = setInterval(() => this.#avancer(), 25);
@@ -223,6 +221,16 @@ export class Moteur {
     }
     this.finale = null;
     this.changerAccord(accord);
+  }
+
+  // Fait entendre un accord une fois, sans lancer le rythme.
+  essayer(accord) {
+    if (this.enJeu) return;
+    this.arreter();
+    const quand = this.ctx.currentTime + .01, duree = .8;
+    for (const joue of ['F', 'A']) {
+      this.coups.push({ quand, rang: 0, numero: 0, joue, duree, force: .9, temps: -1, voix: this.#frapper(joue, accord, quand, duree, .9) });
+    }
   }
 
   // Le nouvel accord répond tout de suite, en glissant : ce qui sonne change de note sans nouvelle attaque.
@@ -262,7 +270,6 @@ export class Moteur {
     // L'horloge audio avance par paquets : une note « future » a pu démarrer, d'où un fondu et non une coupe.
     futurs.forEach(c => c.voix.forEach(v => this.#relacher(v, t, .004)));
     this.coups = this.coups.filter(c => c.quand <= seuil);
-    this.debuts = this.debuts.filter(d => d <= seuil);
     const premier = futurs.find(c => !c.droite);
     if (premier) ({ rang: this.rang, quand: this.prochain, numero: this.numero } = premier);
     if (this.tenue && this.tenue.voix.debut > seuil) { this.#relacher(this.tenue.voix, t, .004); this.tenue = null; }
@@ -277,7 +284,6 @@ export class Moteur {
     while (this.prochain < t + AVANCE) {
       const { coups, longueur } = this.rythme, coup = coups[this.rang], temps = 60 / this.tempo;
       if (this.finale && coup.t % this.rythme.mesure === 0) return this.#conclure(this.prochain);
-      if (coup.t % this.rythme.mesure === 0 && !(this.debuts.at(-1) > this.prochain - .001)) this.debuts.push(this.prochain);
       let joue = coup.joue;
       // Après un changement d'accord, la première basse est toujours la fondamentale.
       if (joue !== 'A' && this.neuf) { joue = 'F'; this.neuf = false; }
@@ -300,17 +306,9 @@ export class Moteur {
     return this.enJeu || this.coups.some(c => c.quand + c.duree > this.ctx.currentTime);
   }
 
-  // Nombre de mesures écoulées depuis le départ, avec sa fraction.
-  get position() {
-    const t = this.ctx.currentTime, i = this.debuts.findLastIndex(d => d <= t);
-    if (i < 0) return 0;
-    return i + Math.min(.999, (t - this.debuts[i]) / (this.rythme.mesure * 60 / this.tempo));
-  }
-
-  // Position de l'appui où tombe un accord touché maintenant.
-  get positionAppui() {
-    const parMesure = this.rythme.coups.filter(c => c.joue !== 'A' && c.t < this.rythme.mesure).length;
-    return Math.round(this.position * parMesure) / parMesure;
+  // La fin de chanson est lancée et sonne encore.
+  get finit() {
+    return !!this.finale || (!this.enJeu && this.coups.some(c => c.temps >= 0 && c.quand + c.duree > this.ctx.currentTime));
   }
 
   // Temps de la mesure en cours, pour les voyants.

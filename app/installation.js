@@ -3,23 +3,22 @@ const $ = id => document.getElementById(id);
 const installee = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const iOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
-export function preparerInstallation() {
+// `changer(possible)` dit si l'installation est encore à proposer.
+export function preparerInstallation(changer) {
   let invite = null;
-  const montrer = () => { $('installer').hidden = installee(); };
-  addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; montrer(); });
-  addEventListener('appinstalled', () => { $('installer').hidden = true; });
-  $('installer').onclick = async () => {
+  addEventListener('beforeinstallprompt', e => { e.preventDefault(); invite = e; changer(true); });
+  addEventListener('appinstalled', () => changer(false));
+  changer(!installee());
+  return async () => {
     if (invite) {
       const demande = invite;
       invite = null;
       await demande.prompt();
       return;
     }
-    $(iOS ? 'aide-ios' : 'aide-autre').hidden = false;
-    $('aide').showModal();
+    $(iOS ? 'installation-ios' : 'installation-autre').hidden = false;
+    $('installation').showModal();
   };
-  $('fermer-aide').onclick = () => $('aide').close();
-  montrer();
 }
 
 // Désactivé sur le PC de développement, où la copie cacherait les modifications en cours ; ajouter ?pwa pour l'essayer.

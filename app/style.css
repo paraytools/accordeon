@@ -2,13 +2,15 @@
 :root {
   --laque: #4a0f1c;
   --laque-sombre: #330a13;
-  --laque-claire: #6b1a2b;
+  --laque-claire: #7a2135;
   --nacre: #f6f1f3;
   --nacre-ombre: #cfc3c9;
   --encre: #2b0a11;
   --laiton: #f2c14e;
 }
 * { box-sizing: border-box; margin: 0; }
+/* Tirer l'écran vers le bas ne doit pas recharger la page en pleine chanson. */
+html, body { overscroll-behavior: none; }
 html { background: var(--laque); }
 body {
   color: var(--nacre);
@@ -20,7 +22,7 @@ body {
 main {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
   width: 100%;
   max-width: 480px;
   min-height: 100vh;
@@ -28,7 +30,7 @@ main {
   margin: 0 auto;
   padding: max(12px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
 }
-button {
+button, .bouton {
   font: inherit;
   color: inherit;
   border: 0;
@@ -39,7 +41,9 @@ button {
   touch-action: manipulation;
   cursor: pointer;
 }
-button:focus-visible { outline: 3px solid var(--laiton); outline-offset: 2px; }
+button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible { outline: 3px solid var(--laiton); outline-offset: 2px; }
+button:active:not(:disabled) { filter: brightness(1.15); }
+.bouton { display: grid; place-content: center; text-decoration: none; text-align: center; }
 button:disabled { opacity: .45; cursor: default; }
 .cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -47,46 +51,38 @@ button:disabled { opacity: .45; cursor: default; }
 .rythmes button { padding: 0 2px; font-size: .9375rem; }
 [aria-pressed="true"] { background: var(--laiton); color: var(--encre); }
 
+.nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .reglages { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .reglage {
   display: grid;
-  grid-template-columns: 48px 1fr 48px;
+  grid-template-columns: 52px 1fr 52px;
   align-items: center;
   text-align: center;
   background: var(--laque-sombre);
   border-radius: 10px;
 }
-.reglage span { grid-column: 1 / -1; padding-top: 6px; font-size: .875rem; font-weight: 500; }
-.reglage button { background: none; font-size: 1.75rem; }
+.reglage span { display: block; font-size: .875rem; font-weight: 500; }
+.reglage button { min-height: 56px; font-size: 1.75rem; }
 .reglage output { font-size: 1.25rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.choix { display: grid; grid-template-columns: .9fr 1.45fr 1.15fr; gap: 8px; }
-.choix label {
-  display: grid;
-  min-width: 0;
-  padding-top: 6px;
-  text-align: center;
-  font-size: .875rem;
-  font-weight: 500;
-  background: var(--laque-sombre);
-  border-radius: 10px;
-}
+/* Menus déroulants, avec leur flèche. */
+.choix { display: grid; grid-template-columns: 1fr 1.1fr 1.3fr; gap: 8px; }
+.choix label { display: grid; gap: 4px; min-width: 0; font-size: .875rem; font-weight: 500; }
 .choix select {
   width: 100%;
-  min-height: 40px;
-  padding: 0 4px;
+  min-height: 48px;
+  padding: 0 22px 0 10px;
   border: 0;
   border-radius: 10px;
-  background: none;
-  color: var(--laiton);
+  color: var(--nacre);
+  background: var(--laque-claire) no-repeat right 8px center / 10px 6px
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 6'%3E%3Cpath d='M0 0h10L5 6z' fill='%23f2c14e'/%3E%3C/svg%3E");
   font: 600 1rem/1.2 system-ui, sans-serif;
-  text-align: center;
-  text-align-last: center;
+  text-overflow: ellipsis;
   -webkit-appearance: none;
   appearance: none;
   cursor: pointer;
 }
-.choix select:focus-visible { outline: 3px solid var(--laiton); outline-offset: 2px; }
 .choix option { color: var(--encre); background: var(--nacre); }
 
 .voyants { display: flex; justify-content: center; gap: 14px; height: 12px; }
@@ -117,105 +113,137 @@ button:disabled { opacity: .45; cursor: default; }
 }
 
 .etat { min-height: 1.2em; text-align: center; font-size: .9375rem; font-weight: 500; }
-.commandes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.commandes button { min-height: 60px; font-size: 1.0625rem; }
+.commandes { display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; }
+.commandes button { min-height: 56px; }
 
-.pied { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; }
-.lien {
-  min-height: 0;
-  padding: 4px;
-  background: none;
-  font-size: .8125rem;
-  font-weight: 400;
-  color: var(--nacre-ombre);
-  text-decoration: underline;
-}
-.important { color: var(--laiton); font-weight: 600; font-size: .9375rem; }
-.important:not([hidden]) ~ .lien { display: none; }
+.invitation { display: grid; grid-template-columns: 1fr 48px; gap: 4px; }
+.invitation button { background: none; box-shadow: inset 0 0 0 1px var(--laque-claire); }
+[hidden]) ~ .lien { display: none; }
 [hidden] { display: none !important; }
 
-/* Jeu guidé : la suite du morceau et un seul grand bouton. */
-.entete { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.entete > div { min-width: 0; }
-.entete h1, .entete h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
-.entete p { font-size: .875rem; font-weight: 400; }
-.entete button { flex: none; padding: 0 14px; }
-.guide { flex: 1; display: flex; flex-direction: column; gap: 8px; }
-.fil { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
-.fil button { min-height: 44px; padding: 0 2px; background: none; white-space: nowrap; }
-.fil button:disabled { opacity: 1; }
-.fil small { font-weight: 400; margin-left: 3px; }
-.fil button[aria-current="true"] { background: var(--laiton); color: var(--encre); }
-.guidee .accords { min-height: 162px; grid-template-rows: repeat(3, 1fr); gap: 8px; }
-.guidee .accords button, .guidee .accords button:nth-child(-n+3) { min-height: 48px; font-size: 1.25rem; border-radius: 14px; }
-.guidee .accords button.attendu { outline: 3px solid var(--laiton); outline-offset: 1px; }
-.guidee { gap: 9px; }
+/* Morceau ouvert : sa progression, au-dessus des accords. */
+.titre-morceau { display: flex; align-items: center; gap: 8px; min-height: 48px; text-align: center; }
+.titre-morceau > div { flex: 1; min-width: 0; }
+.titre-morceau h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
+.titre-morceau p { font-size: .875rem; font-weight: 400; }
+.titre-morceau button { flex: none; width: 52px; font-size: 1.75rem; }
+.progression { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: 6px; border-radius: 10px; background: var(--laque-sombre); }
+.progression button { min-height: 36px; padding: 0; background: none; font-size: .9375rem; letter-spacing: -.02em; white-space: nowrap; }
+.progression button[aria-current="true"] { background: var(--laiton); color: var(--encre); }
+.morceau .accords { min-height: 190px; }
 .suite { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 6px; }
 .suite button { min-width: 56px; min-height: 48px; padding: 0 10px; background: var(--laque-claire); }
-.suite small { font-weight: 400; margin-left: 4px; }
 .suite button[aria-current="true"] { background: var(--laiton); color: var(--encre); }
-.suivant {
-  --part: 0;
-  flex: 1;
-  min-height: 88px;
-  display: grid;
-  align-content: center;
-  gap: 4px;
-  border-radius: 18px;
-  color: var(--encre);
-  background: linear-gradient(90deg, var(--laiton) calc(var(--part) * 100%), var(--nacre) 0);
-  box-shadow: 0 4px 0 var(--laque-sombre);
-}
-.suivant strong { font-size: 2.5rem; line-height: 1.05; }
-.suivant.titre strong { font-size: 1.5rem; }
-
-/* Carnet : morceaux et listes. */
-.carnet { justify-content: flex-start; gap: 14px; }
-.carnet h2 { font-size: 1.0625rem; margin-top: 6px; }
+/* Morceaux et listes. */
+.carnet { justify-content: flex-start; gap: 12px; padding-bottom: max(88px, env(safe-area-inset-bottom)); }
+.retour { align-self: flex-start; padding: 0 14px 0 10px; }
+.carnet h1 { font-size: 1.5rem; outline: none; }
 .carnet p { font-weight: 400; line-height: 1.4; }
-.carnet ul { display: grid; gap: 6px; padding: 0; list-style: none; }
-.carnet li { display: flex; gap: 6px; }
-.carnet li > button { flex: none; min-width: 48px; }
-.carnet li > button:first-child, .carnet li > span { flex: 1; min-width: 0; }
-.carnet li > button:first-child { padding: 6px 14px; text-align: left; }
-.carnet li > span { align-self: center; padding-left: 4px; }
-.carnet li small { display: block; font-weight: 400; font-size: .875rem; }
-.champ { display: grid; gap: 4px; font-size: .875rem; font-weight: 500; }
-.champ input, .champ select {
+.intertitre { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 48px; margin-top: 12px; }
+.intertitre h2 { font-size: 1.125rem; }
+.intertitre button { padding: 0 14px; }
+.carnet ul, .carnet ol { display: grid; gap: 8px; padding: 0; list-style: none; }
+.carnet li { display: flex; gap: 4px; }
+.carnet li > button { flex: none; min-width: 48px; font-weight: 500; }
+.carnet ul button:last-child { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.carnet ul button:first-child { flex: 1; min-width: 0; min-height: 56px; padding: 8px 14px; text-align: left; font-weight: 600; font-size: 1.0625rem; }
+.carnet li > span { flex: 1; min-width: 0; align-self: center; overflow-wrap: anywhere; }
+.carnet small { display: block; margin-top: 2px; font-weight: 400; font-size: .875rem; }
+.champ { display: grid; gap: 6px; }
+.champ input {
   width: 100%;
-  min-height: 48px;
-  padding: 0 12px;
+  min-height: 52px;
+  padding: 0 14px;
   border: 0;
   border-radius: 10px;
   background: var(--nacre);
   color: var(--encre);
-  font: 600 1rem/1.2 system-ui, sans-serif;
+  font: 600 1.0625rem/1.2 system-ui, sans-serif;
+  -webkit-user-select: text;
+  user-select: text;
 }
-.champ :focus-visible { outline: 3px solid var(--laiton); outline-offset: 2px; }
-.champs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.composer { display: flex; flex-direction: column; gap: 10px; height: calc(100dvh - 24px); }
-.composer .suite { flex: 1; min-height: 0; overflow-y: auto; padding: 8px; border-radius: 10px; background: var(--laque-sombre); }
-.composer .choix { grid-template-columns: repeat(3, 1fr); }
-.composer .accords { flex: none; min-height: 0; grid-template-rows: none; gap: 7px 8px; }
+.champ input::placeholder { color: #75646a; font-weight: 400; }
+.effacer { margin-top: 20px; background: none; box-shadow: inset 0 0 0 1px var(--laque-claire); }
+.composer { gap: 8px; height: 100dvh; min-height: 0; padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+.composer h1 { position: absolute; top: max(12px, env(safe-area-inset-top)); left: 0; right: 0; width: 100%; max-width: 456px; margin: 0 auto; padding-right: 12px; font-size: 1.125rem; line-height: 48px; text-align: right; pointer-events: none; }
+.composer .suite { flex: 1; min-height: 72px; overflow-y: auto; padding: 8px; border-radius: 10px; background: var(--laque-sombre); }
+.composer .accords { flex: none; min-height: 0; grid-template-rows: none; gap: 8px; }
 .composer .accords button, .composer .accords button:nth-child(-n+3) { min-height: 50px; font-size: 1.25rem; border-radius: 14px; }
-.outils { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.outils { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.outils button { font-weight: 500; }
 .principal { background: var(--laiton); color: var(--encre); min-height: 56px; }
 .erreur { color: var(--laiton); }
 
+/* Fenêtres : elles montent du bas, sous le pouce. */
 dialog {
-  width: min(92vw, 400px);
-  margin: auto;
-  padding: 20px;
+  width: 100%;
+  max-width: 480px;
+  max-height: 92dvh;
+  margin: auto auto 0;
+  padding: 0;
   border: 0;
-  border-radius: 14px;
-  background: var(--nacre);
-  color: var(--encre);
+  border-radius: 18px 18px 0 0;
+  background: var(--laque);
+  color: var(--nacre);
+  overscroll-behavior: contain;
 }
 dialog::backdrop { background: rgb(0 0 0 / .6); }
-dialog h2 { font-size: 1.25rem; }
-dialog ol { margin: 12px 0; padding-left: 1.3em; font-weight: 400; line-height: 1.6; }
-dialog p { font-weight: 400; line-height: 1.4; }
-dialog button { width: 100%; margin-top: 16px; background: var(--laque); color: var(--nacre); }
+.feuille { display: grid; gap: 12px; padding: 16px 16px max(16px, env(safe-area-inset-bottom)); }
+.feuille h2 { font-size: 1.25rem; }
+.feuille h3 { margin-top: 4px; font-size: 1.0625rem; }
+.feuille p, .feuille ol { font-weight: 400; line-height: 1.45; }
+.feuille ol { padding-left: 1.3em; line-height: 1.6; }
+.entete { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.entete button { padding: 0 16px; }
+.feuille .entete { position: sticky; top: 0; z-index: 1; margin: -16px -16px 0; padding: 16px 16px 8px; background: var(--laque); }
+fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+legend { padding: 0 0 6px; }
+.pastilles { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.trois .pastilles { grid-template-columns: repeat(3, 1fr); }
+.trois span { font-size: .9375rem; }
+.pastilles label { position: relative; }
+.pastilles input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.pastilles span { display: grid; place-content: center; min-height: 48px; padding: 0 6px; border-radius: 10px; background: var(--laque-claire); text-align: center; }
+.pastilles input:checked + span { background: var(--laiton); color: var(--encre); }
+.pastilles input:focus-visible + span { outline: 3px solid var(--laiton); outline-offset: 2px; }
+.liens { display: grid; gap: 6px; }
+.liens > * { background: none; box-shadow: inset 0 0 0 1px var(--laque-claire); font-weight: 500; }
+.cases { display: grid; gap: 4px; max-height: 60dvh; overflow-y: auto; }
+.cases label { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 12px; border-radius: 10px; background: var(--laque-claire); cursor: pointer; }
+.cases input { flex: none; width: 24px; height: 24px; accent-color: var(--laiton); }
+
+.message { position: fixed; inset: auto 12px max(12px, env(safe-area-inset-bottom)); display: grid; justify-content: center; pointer-events: none; }
+/* En jeu, il passe en haut pour laisser voir « Finir » et « Arrêter ». */
+#vue-jeu:not([hidden]) ~ .message { inset: max(12px, env(safe-area-inset-top)) 12px auto; }
+.message > span, .message > button { grid-row: 1; }
+.message:not(:empty) {
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 12px;
+  max-width: 456px;
+  margin: 0 auto;
+  padding: 8px 8px 8px 16px;
+  min-height: 56px;
+  border-radius: 12px;
+  background: var(--nacre);
+  color: var(--encre);
+  box-shadow: 0 4px 20px rgb(0 0 0 / .5);
+}
+.message button { padding: 0 16px; color: var(--nacre); pointer-events: auto; }
+
+@media (min-height: 700px) {
+  .progression button { min-height: 44px; font-size: 1.0625rem; }
+}
+
+/* Petit écran, avec la barre du navigateur. */
+@media (orientation: portrait) and (max-height: 620px) {
+  #vue-jeu { gap: 8px; padding-top: 8px; padding-bottom: 8px; }
+  .morceau .accords { min-height: 150px; gap: 8px; }
+  .progression button { min-height: 30px; }
+  .progression { gap: 2px 4px; padding: 4px; }
+  .commandes button, .reglage button { min-height: 48px; }
+  .composer .accords button, .composer .accords button:nth-child(-n+3) { min-height: 44px; }
+}
 
 /* Téléphone couché : accords à droite, réglages à gauche. */
 @media (orientation: landscape) and (max-height: 520px) {
@@ -223,27 +251,22 @@ dialog button { width: 100%; margin-top: 16px; background: var(--laque); color: 
     display: grid;
     max-width: none;
     grid-template-columns: minmax(300px, 2fr) 3fr;
-    grid-template-rows: auto auto auto auto 1fr auto auto;
-    gap: 8px 16px;
-    padding-left: max(12px, env(safe-area-inset-left));
-    padding-right: max(12px, env(safe-area-inset-right));
+    grid-auto-rows: auto;
+    align-content: space-between;
+    gap: 6px 16px;
+    padding: 8px max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   #vue-jeu > * { grid-column: 1; }
-  #vue-jeu > .accords { grid-column: 2; grid-row: 1 / -1; }
-  #vue-jeu > .guide { grid-row: 3 / 6; }
-  #vue-jeu > .commandes { grid-row: 6; }
-  #vue-jeu > .pied { grid-row: 7; }
-  .commandes button { min-height: 48px; padding: 0 2px; font-size: 1rem; }
-  .guidee .voyants { display: none; }
-  .etat:empty { display: none; }
-  .guidee { gap: 6px 16px !important; }
-  .guidee .entete button { min-height: 40px; }
-  .guidee .fil button { min-height: 38px; }
-  .guidee .suivant { min-height: 56px; gap: 0; }
-  .guidee .suivant strong { font-size: 2rem; }
+  #vue-jeu > .accords { grid-column: 2; grid-row: 1 / span 12; }
+  #vue-jeu button { min-height: 44px; }
+  .reglage { grid-template-columns: 44px 1fr 44px; }
+  #vue-jeu .progression { gap: 0 4px; padding: 3px; }
+  #vue-jeu .progression button { min-height: 29px; }
+  .etat:empty, .morceau .etat { display: none; }
   .carnet { max-width: 760px; }
-  .composer { display: grid; grid-template: auto auto 1fr / 1fr 1fr; gap: 8px 16px; }
-  .composer > .entete { grid-area: 1 / 1; }
+  .composer { display: grid; max-width: none; grid-template: auto auto 1fr auto / 1fr 1fr; gap: 8px 16px; padding-top: 8px; padding-bottom: 8px; }
+  .composer h1 { right: 50%; width: auto; padding-right: 8px; top: 8px; }
+  .composer > .retour { grid-area: 1 / 1; }
   .composer > .choix { grid-area: 2 / 1; }
   .composer > .suite { grid-area: 3 / 1 / 5 / 2; }
   .composer > .outils { grid-area: 1 / 2; }

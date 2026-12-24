@@ -16,72 +16,97 @@
 <main id="vue-jeu">
   <h1 class="cache">Accordéon d'accompagnement</h1>
 
-  <header id="titre-morceau" class="entete" hidden>
+  <nav class="nav">
+    <button id="ouvrir-morceaux">Morceaux</button>
+    <button id="ouvrir-reglages">Son et réglages</button>
+  </nav>
+  <header id="titre-morceau" class="titre-morceau" hidden>
+    <button id="morceau-precedent">‹</button>
     <div><h2 id="nom-morceau"></h2><p id="place-liste"></p></div>
-    <button id="quitter-morceau">Jeu libre</button>
+    <button id="morceau-suivant">›</button>
   </header>
   <div id="rythmes" class="rythmes" role="group" aria-label="Rythme"></div>
 
-  <section class="reglages">
+  <section class="reglages" aria-label="Ton et vitesse">
     <div class="reglage">
-      <span id="l-ton">Ton</span>
       <button id="ton-moins" aria-label="Chanter plus grave">−</button>
-      <output id="ton" aria-labelledby="l-ton"></output>
+      <div><span id="l-ton">Ton</span><output id="ton" aria-labelledby="l-ton"></output></div>
       <button id="ton-plus" aria-label="Chanter plus aigu">+</button>
     </div>
     <div class="reglage">
-      <span id="l-tempo">Vitesse</span>
       <button id="tempo-moins" aria-label="Moins vite">−</button>
-      <output id="tempo" aria-labelledby="l-tempo"></output>
+      <div><span id="l-tempo">Vitesse</span><output id="tempo" aria-labelledby="l-tempo"></output></div>
       <button id="tempo-plus" aria-label="Plus vite">+</button>
     </div>
   </section>
-  <section class="choix" id="choix">
-    <label>Mode <select id="mode"><option value="majeur">Majeur</option><option value="mineur">Mineur</option></select></label>
-    <label>Son <select id="son"></select></label>
-    <label>Main droite <select id="droite"></select></label>
-  </section>
 
   <div id="voyants" class="voyants" aria-hidden="true"></div>
-  <div id="guide" class="guide" hidden>
-    <div id="suite" class="fil" role="group" aria-label="Suite des accords"></div>
-    <button id="suivant" class="suivant"><span id="suivant-quand"></span><strong id="suivant-nom"></strong></button>
-  </div>
+  <div id="progression" class="progression" role="group" aria-label="Progression du morceau" hidden></div>
   <div id="accords" class="accords" role="group" aria-label="Accords"></div>
   <p id="etat" class="etat" role="status"></p>
 
   <div class="commandes">
-    <button id="ouvrir-morceaux">Morceaux</button>
-    <button id="finir" disabled>Finir</button>
-    <button id="arreter" disabled>Arrêter</button>
+    <button id="finir" disabled>Finir la chanson</button>
+    <button id="arreter" disabled>Arrêter net</button>
   </div>
-  <footer class="pied">
-    <button id="mettre-a-jour" class="lien important" hidden>Nouvelle version : mettre à jour</button>
-    <button id="installer" class="lien" hidden>Installer l'app</button>
-    <a class="lien" href="credits.html">Origine des sons</a>
-  </footer>
+  <button id="mettre-a-jour" class="principal" hidden>Nouvelle version&nbsp;: mettre à jour</button>
+  <div id="invitation" class="invitation" hidden>
+    <button id="installer">Installer l'app sur ce téléphone</button>
+    <button id="plus-tard" aria-label="Ne plus proposer l'installation">✕</button>
+  </div>
 </main>
 
 <main id="vue-carnet" class="carnet" hidden></main>
+<div id="message" class="message" role="status"></div>
 
-<dialog id="aide" aria-labelledby="titre-aide">
-  <h2 id="titre-aide">Installer l'app</h2>
-  <div id="aide-ios" hidden>
-    <ol>
-      <li>Ouvrez cette page dans Safari.</li>
-      <li>Touchez « Partager » (le carré avec une flèche vers le haut).</li>
-      <li>Choisissez « Sur l'écran d'accueil », puis « Ajouter ».</li>
-    </ol>
-    <p>Installez l'app avant de créer vos morceaux : sur iPhone, ceux créés dans Safari ne passent pas dans l'app installée.</p>
+<dialog id="reglages" aria-label="Son et réglages">
+  <div class="feuille">
+    <header class="entete"><h2>Son et réglages</h2><button class="fermer">Fermer</button></header>
+    <fieldset id="choix-son" class="trois"><legend>Son de l'accordéon</legend></fieldset>
+    <fieldset id="choix-droite"><legend>Main droite, en plus des accords</legend></fieldset>
+    <fieldset id="choix-mode"><legend>Accords proposés</legend></fieldset>
+    <div class="liens">
+      <button id="ouvrir-aide">Comment ça marche&nbsp;?</button>
+      <button id="installer-reglages">Installer l'app</button>
+      <a class="bouton" href="credits.html">Origine des sons</a>
+    </div>
   </div>
-  <div id="aide-autre" hidden>
-    <ol>
-      <li>Ouvrez le menu du navigateur (⋮).</li>
-      <li>Choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».</li>
-    </ol>
-    <p>Si ce choix n'apparaît pas, ouvrez cette page dans Chrome.</p>
+</dialog>
+
+<dialog id="aide" aria-label="Comment ça marche ?">
+  <div class="feuille">
+    <header class="entete"><h2>Comment ça marche&nbsp;?</h2><button class="fermer">Fermer</button></header>
+    <h3>Jouer</h3>
+    <p>Choisissez un rythme, puis touchez un accord&nbsp;: l'accordéon démarre et continue tout seul. Touchez un autre accord quand la chanson change.</p>
+    <p>«&nbsp;Finir la chanson&nbsp;» joue une vraie fin. «&nbsp;Arrêter net&nbsp;» coupe le son.</p>
+    <h3>S'adapter aux voix</h3>
+    <p>Trop aigu ou trop grave&nbsp;? Changez le ton avec − et +, même en jouant. Les accords suivent.</p>
+    <h3>Morceaux et listes</h3>
+    <p>Un morceau affiche ses accords dans l'ordre. C'est vous qui changez d'accord, quand vous voulez. Une liste enchaîne plusieurs morceaux.</p>
+    <p>L'app retient le ton et la vitesse choisis pour chaque morceau. Tout reste sur ce téléphone&nbsp;: effacer les données du navigateur efface aussi vos morceaux.</p>
   </div>
-  <button id="fermer-aide">Fermer</button>
+</dialog>
+
+<dialog id="installation" aria-label="Installer l'app">
+  <div class="feuille">
+    <header class="entete"><h2>Installer l'app</h2><button class="fermer">Fermer</button></header>
+    <p>Elle aura son icône sur l'écran d'accueil et marchera sans connexion.</p>
+    <div id="installation-ios" hidden>
+      <ol>
+        <li>Ouvrez cette page dans Safari.</li>
+        <li>Touchez «&nbsp;Partager&nbsp;» (le carré avec une flèche vers le haut).</li>
+        <li>Choisissez «&nbsp;Sur l'écran d'accueil&nbsp;», puis «&nbsp;Ajouter&nbsp;».</li>
+      </ol>
+      <p>Faites-le avant de créer vos morceaux&nbsp;: ceux créés dans Safari ne passent pas dans l'app installée.</p>
+    </div>
+    <div id="installation-autre" hidden>
+      <ol>
+        <li>Ouvrez le menu du navigateur (⋮).</li>
+        <li>Choisissez «&nbsp;Installer l'application&nbsp;» ou «&nbsp;Ajouter à l'écran d'accueil&nbsp;».</li>
+      </ol>
+      <p>Si ce choix n'apparaît pas, ouvrez cette page dans Chrome.</p>
+    </div>
+  </div>
 </dialog>
 </body>
 </html>

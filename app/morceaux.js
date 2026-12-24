@@ -1,6 +1,6 @@
 // Morceaux et listes : données, sans affichage.
 // Un accord est noté par sa place dans la grille du ton (0 à 8) : changer de ton ne change donc pas le morceau.
-// `suite` : [place, nombre de mesures]. Le nombre de mesures n'est qu'un repère, l'accord change au toucher.
+// `suite` : ces places, dans l'ordre de la chanson. Rien n'indique quand changer : c'est la personne qui décide.
 import { RYTHMES } from './musique.js';
 import { STANDARDS } from './standards.js';
 
@@ -9,8 +9,10 @@ const vide = () => ({ morceaux: [], listes: [], ajustements: {} });
 
 export function valider(brut) {
   const d = { ...vide(), ...brut };
+  // Les premiers morceaux gardaient aussi un nombre de mesures : [place, mesures].
+  d.morceaux = d.morceaux.map(m => (Array.isArray(m?.suite) ? { ...m, suite: m.suite.map(x => (Array.isArray(x) ? x[0] : x)) } : m));
   d.morceaux = d.morceaux.filter(m => m?.id && RYTHMES[m.rythme] && Array.isArray(m.suite) && m.suite.length
-    && m.suite.every(([place, n]) => place >= 0 && place < 9 && n > 0));
+    && m.suite.every(place => place >= 0 && place < 9));
   d.listes = d.listes.filter(l => l?.id && Array.isArray(l.morceaux));
   return d;
 }
@@ -55,6 +57,10 @@ export function supprimerListe(id) {
   garder();
 }
 
+// Pour annuler un effacement.
+export const instantane = () => structuredClone(donnees);
+export function restaurer(d) { donnees = d; garder(); }
+
 // Le ton et la vitesse choisis en jouant un morceau sont retrouvés la fois suivante.
 export const reglagesDe = m => ({ ton: m.ton, tempo: m.tempo, ...donnees.ajustements[m.id] });
 export function ajuster(id, ajustement) {
@@ -62,20 +68,21 @@ export function ajuster(id, ajustement) {
   garder();
 }
 
-// 1.5 → « 1½ »
-export const enMesures = n => `${Math.floor(n) || ''}${n % 1 ? '½' : ''}`;
+// Transforme ce qui vient d'être joué, [{ place, quand }] en millisecondes, en suite d'accords.
+export function suiteDepuis(trace) {
+  return trace
+    .filter((x, i) => !(trace[i + 1]?.quand - x.quand < 300)) // accord corrigé aussitôt
+    .map(x => x.place)
+    .filter((place, i, tous) => place !== tous[i - 1]);
+}
 
-// Transforme ce qui vient d'être joué en suite d'accords : [{ place, position }] en mesures, puis position de fin.
-export function suiteDepuis(trace, fin) {
-  const suite = [];
-  trace.forEach(({ place, position }, i) => {
-    const suivant = trace[i + 1];
-    // Au demi près entre deux accords ; la fin, coupée n'importe où, compte en mesures entières.
-    const n = suivant ? Math.round((suivant.position - position) * 2) / 2 : Math.max(1, Math.round(fin - position));
-    if (!n) return; // accord corrigé aussitôt
-    const dernier = suite.at(-1);
-    if (dernier?.[0] === place) dernier[1] += n;
-    else suite.push([place, n]);
-  });
-  return suite;
+// Rang atteint en touchant `place` depuis `rang` (-1 au départ), ou null si ce n'est pas la suite.
+// Un accord répété n'a pas besoin d'être touché de nouveau.
+export function avancer(suite, rang, place) {
+  for (let pas = 1; pas <= suite.length; pas++) {
+    const i = (rang + pas) % suite.length;
+    if (suite[i] === place) return i;
+    if (suite[i] !== suite[rang]) return null;
+  }
+  return null;
 }

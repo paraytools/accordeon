@@ -133,6 +133,9 @@ export function phrase({ mesure, ternaire }, hasard = Math.random) {
   return [idees[a], idees[b], idees[a], repos];
 }
 
+// « Rém » → « Ré mineur », pour les lecteurs d'écran.
+export const nomParle = ({ nom }) => nom.replace(/m$/, ' mineur').replace(/7$/, ' septième').replace('♭', ' bémol').replace('♯', ' dièse');
+
 export const convient = (midi, { racine, nature }) => INTERVALLES[nature].includes(mod12(midi - racine));
 
 export function arpege({ mesure, tempo, ternaire }) {

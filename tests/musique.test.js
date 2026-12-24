@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accordsDuTon, arpege, convient, nomTon, noteSuivante, notesDe, phrase, RYTHMES } from '../app/musique.js';
-import { enMesures, suiteDepuis, valider } from '../app/morceaux.js';
+import { avancer, suiteDepuis, valider } from '../app/morceaux.js';
 import { STANDARDS } from '../app/standards.js';
 import { sceller } from '../outils/sceller.js';
 import { SONS } from '../app/sons.js';
@@ -114,34 +114,32 @@ test('la copie hors connexion est à jour (sinon : npm run sceller)', () => {
   assert.equal(avant.replaceAll('\r\n', '\n'), apres.replaceAll('\r\n', '\n'));
 });
 
-test('un morceau joué librement devient une suite d’accords en mesures', () => {
-  const trace = [{ place: 1, position: 0 }, { place: 2, position: 4 }, { place: 2, position: 6 }, { place: 1, position: 7.1 }];
-  assert.deepEqual(suiteDepuis(trace, 7.4), [[1, 4], [2, 3], [1, 1]]);
+test('un morceau joué librement devient une progression, sans les accords corrigés aussitôt', () => {
+  const trace = [[1, 0], [3, 2000], [2, 2100], [2, 4000], [1, 5000]].map(([place, quand]) => ({ place, quand }));
+  assert.deepEqual(suiteDepuis(trace), [1, 2, 1]);
+});
+
+test('le repère suit la progression et ignore un autre accord', () => {
+  const suite = [1, 2, 2, 0, 1];
+  assert.equal(avancer(suite, -1, 1), 0);
+  assert.equal(avancer(suite, 0, 0), null);
+  assert.equal(avancer(suite, 1, 0), 3); // accord répété, pas besoin de le retoucher
+  assert.equal(avancer(suite, 4, 2), 1); // reprise : le dernier accord est aussi le premier
+  assert.equal(avancer([1], 0, 2), null);
 });
 
 test('des données abîmées ne bloquent pas l’app', () => {
-  const bon = { id: 'a', nom: 'A', rythme: 'valse', ton: 0, mode: 'majeur', tempo: 150, suite: [[1, 2]] };
-  assert.deepEqual(valider({ morceaux: [bon, { id: 'b' }, null, { ...bon, suite: [[12, 1]] }] }).morceaux, [bon]);
+  const bon = { id: 'a', nom: 'A', rythme: 'valse', ton: 0, mode: 'majeur', tempo: 150, suite: [1, 2] };
+  assert.deepEqual(valider({ morceaux: [bon, { id: 'b' }, null, { ...bon, suite: [12] }] }).morceaux, [bon]);
+  assert.deepEqual(valider({ morceaux: [{ ...bon, suite: [[1, 4], [2, .5]] }] }).morceaux, [bon]); // ancien format
   assert.deepEqual(valider(null).listes, []);
 });
 
-test('un accord corrigé aussitôt n’entre pas dans le morceau, une demi-mesure si', () => {
-  const trace = [{ place: 1, position: 0 }, { place: 3, position: 2 }, { place: 2, position: 2 }, { place: 1, position: 2.5 }];
-  assert.deepEqual(suiteDepuis(trace, 4.5), [[1, 2], [2, .5], [1, 2]]);
-  assert.deepEqual([.5, 1, 1.5, 3].map(enMesures), ['½', '1', '1½', '3']);
-});
-
-test('les standards sont jouables et font leur nombre de temps', () => {
+test('les standards sont jouables', () => {
   assert.equal(valider({ morceaux: STANDARDS }).morceaux.length, STANDARDS.length);
   assert.equal(new Set(STANDARDS.map(m => m.id)).size, STANDARDS.length);
-  // Nombre de mesures de l'app attendu d'après les partitions.
-  const attendu = {
-    's-bon-tabac': 24, 's-clair-lune': 32, 's-blonde': 20, 's-table-ronde': 26, 's-douce-nuit': 24, 's-petit-navire': 29,
-    's-cerises': 30, 's-plaisir': 16, 's-avignon': 12, 's-vive-le-vent': 32,
-  };
   for (const m of STANDARDS) {
-    assert.equal(m.suite.reduce((s, [, n]) => s + n, 0), attendu[m.id], m.nom);
-    assert.ok(m.suite.every(([place], i) => place !== m.suite[i - 1]?.[0]), `${m.nom} : accord répété`);
+    assert.ok(m.suite.every((place, i) => place !== m.suite[i - 1]), `${m.nom} : accord répété`);
     const r = RYTHMES[m.rythme];
     assert.ok(m.tempo >= r.min && m.tempo <= r.max);
   }
