@@ -10,12 +10,15 @@
 <link rel="apple-touch-icon" href="icones/apple-180.png">
 <meta name="apple-mobile-web-app-title" content="Accordéon">
 <link rel="stylesheet" href="style.css">
-<script type="module" src="app.js"></script>
 </head>
 <body>
 <main id="vue-jeu">
   <h1 class="cache">Accordéon d'accompagnement</h1>
 
+  <div id="echec" class="echec" role="alert" hidden>
+    <p>L'app n'a pas pu se charger. Vérifiez la connexion.</p>
+    <a class="bouton principal" href="./">Réessayer</a>
+  </div>
   <nav class="nav">
     <button id="ouvrir-morceaux">Morceaux</button>
     <button id="ouvrir-reglages">Son et réglages</button>
@@ -64,6 +67,7 @@
     <header class="entete"><h2>Son et réglages</h2><button class="fermer">Fermer</button></header>
     <fieldset id="choix-son" class="trois"><legend>Son de l'accordéon</legend></fieldset>
     <fieldset id="choix-droite"><legend>Main droite, en plus des accords</legend></fieldset>
+    <fieldset id="choix-changement"><legend>Quand je touche un autre accord, il change</legend></fieldset>
     <fieldset id="choix-mode"><legend>Accords proposés</legend></fieldset>
     <div class="liens">
       <button id="ouvrir-aide">Comment ça marche&nbsp;?</button>
@@ -78,6 +82,7 @@
     <header class="entete"><h2>Comment ça marche&nbsp;?</h2><button class="fermer">Fermer</button></header>
     <h3>Jouer</h3>
     <p>Choisissez un rythme, puis touchez un accord&nbsp;: l'accordéon démarre et continue tout seul. Touchez un autre accord quand la chanson change.</p>
+    <p>L'accord change tout de suite. Pour qu'il attende le temps suivant et tombe toujours en rythme, choisissez «&nbsp;Au prochain temps&nbsp;» dans «&nbsp;Son et réglages&nbsp;».</p>
     <p>«&nbsp;Finir la chanson&nbsp;» joue une vraie fin. «&nbsp;Arrêter net&nbsp;» coupe le son.</p>
     <h3>S'adapter aux voix</h3>
     <p>Trop aigu ou trop grave&nbsp;? Changez le ton avec − et +, même en jouant. Les accords suivent.</p>
@@ -108,5 +113,6 @@
     </div>
   </div>
 </dialog>
+<script type="module" src="app.js" onerror="document.getElementById('echec').hidden = false"></script>
 </body>
 </html>

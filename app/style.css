@@ -173,6 +173,8 @@ button:disabled { opacity: .45; cursor: default; }
 .outils button { font-weight: 500; }
 .principal { background: var(--laiton); color: var(--encre); min-height: 56px; }
 .erreur { color: var(--laiton); }
+.echec { display: grid; gap: 12px; margin: auto 0; text-align: center; }
+.echec:not([hidden]) ~ * { display: none; }
 
 /* Fenêtres : elles montent du bas, sous le pouce. */
 dialog {

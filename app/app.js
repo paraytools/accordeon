@@ -9,12 +9,21 @@ import { preparerHorsConnexion, preparerInstallation } from './installation.js';
 const $ = id => document.getElementById(id);
 const CLE = 'accordeon';
 
-const reglages = { rythme: 'valse', ton: 0, mode: 'majeur', son: 'musette', droite: 'tenue', tempos: {}, touches: 0, sansInvitation: false };
+const reglages = { rythme: 'valse', ton: 0, mode: 'majeur', son: 'hohner', droite: 'arpege', changement: 'direct', tempos: {}, touches: 0, sansInvitation: false };
 try { Object.assign(reglages, JSON.parse(localStorage.getItem(CLE))); } catch { /* réglages d'origine */ }
+// Musette et note tenue étaient les réglages d'origine : ceux qui les ont encore passent une fois aux nouveaux.
+if (!reglages.origine2) {
+  if (reglages.son === 'musette' && reglages.droite === 'tenue') Object.assign(reglages, { son: 'hohner', droite: 'arpege' });
+  reglages.origine2 = true;
+}
 if (!RYTHMES[reglages.rythme]) reglages.rythme = 'valse';
-if (!SONS[reglages.son]) reglages.son = 'musette';
-if (!MAINS_DROITES[reglages.droite]) reglages.droite = 'tenue';
-const garder = () => { if (!guide) try { localStorage.setItem(CLE, JSON.stringify(reglages)); } catch { /* navigation privée */ } };
+if (!SONS[reglages.son]) reglages.son = 'hohner';
+if (!MAINS_DROITES[reglages.droite]) reglages.droite = 'arpege';
+// Dans un morceau, le rythme, le ton et la vitesse sont les siens ; le reste vaut partout.
+const partout = () => ({ son: reglages.son, droite: reglages.droite, changement: reglages.changement });
+const garder = () => {
+  try { localStorage.setItem(CLE, JSON.stringify(guide ? { ...guide.avant, ...partout() } : reglages)); } catch { /* navigation privée */ }
+};
 
 // Sur iPhone, permet au son de sortir même quand le bouton silencieux est actif.
 if (navigator.audioSession) navigator.audioSession.type = 'playback';
@@ -74,8 +83,7 @@ function ouvrirMorceau(morceau, liste = null, place = 0) {
 }
 function quitterMorceau() {
   if (!guide) return;
-  const { son, droite } = reglages;
-  Object.assign(reglages, guide.avant, { son, droite });
+  Object.assign(reglages, guide.avant, partout());
   guide = null;
   garder();
   installerReglages();
@@ -132,7 +140,7 @@ for (const [id, pas] of [['morceau-precedent', -1], ['morceau-suivant', 1]]) {
 }
 
 function changerTon(ton, mode) {
-  const place = accords.indexOf(moteur.accord);
+  const place = accords.indexOf(moteur.choisi);
   reglages.ton = (ton + 12) % 12;
   const modeAvant = reglages.mode;
   reglages.mode = mode;
@@ -162,7 +170,9 @@ for (const d of document.querySelectorAll('dialog')) {
   fermableAutour(d);
   d.querySelector('.fermer').onclick = () => d.close();
 }
-$('ouvrir-reglages').onclick = () => $('reglages').showModal();
+const anticiper = () => { if ($('reglages').open) moteur.anticiper(accords, Object.keys(SONS)); };
+$('ouvrir-reglages').onclick = () => { $('reglages').showModal(); if (moteur.pret) anticiper(); };
+$('reglages').addEventListener('close', () => moteur.oublierAvances());
 $('ouvrir-aide').onclick = () => { $('reglages').close(); $('aide').showModal(); };
 
 function choix(cle, options, changer) {
@@ -173,6 +183,7 @@ function choix(cle, options, changer) {
 }
 choix('son', SONS, son => { reglages.son = son; garder(); preparer(true); });
 choix('droite', MAINS_DROITES, droite => { reglages.droite = droite; moteur.changerDroite(droite); garder(); });
+choix('changement', { direct: 'Tout de suite', temps: 'Au prochain temps' }, quand => { reglages.changement = quand; moteur.auTemps = quand === 'temps'; garder(); });
 choix('mode', { majeur: 'Majeur (gai)', mineur: 'Mineur (triste)' }, mode => changerTon(reglages.ton, mode));
 
 $('finir').onclick = () => { retenirJeu(); moteur.finir(accords[1]); suivre(); };
@@ -181,7 +192,7 @@ auToucher($('arreter'), () => { retenirJeu(); moteur.arreter(); suivre(); });
 function afficher() {
   const { mesure, min, max } = RYTHMES[reglages.rythme];
   $('ton').textContent = nomTon(reglages.ton, reglages.mode);
-  for (const cle of ['son', 'droite', 'mode']) for (const e of document.getElementsByName(cle)) e.checked = e.value === reglages[cle];
+  for (const cle of ['son', 'droite', 'changement', 'mode']) for (const e of document.getElementsByName(cle)) e.checked = e.value === reglages[cle];
   $('tempo').textContent = tempo();
   $('tempo-moins').disabled = tempo() <= min;
   $('tempo-plus').disabled = tempo() >= max;
@@ -208,12 +219,19 @@ function afficher() {
 
 function preparer(faireEntendre = false) {
   const dire = texte => { message = texte; suivre(); };
+  let utilisable = false;
   dire('Préparation du son…');
-  moteur.preparer(accords, reglages.son, part => dire(part < 1 ? `Préparation du son… ${Math.round(part * 100)} %` : ''))
-    .then(() => { if (faireEntendre) moteur.essayer(accords[1]); suivre(); })
+  moteur.preparer(accords, reglages.son, part => { if (!utilisable) dire(`Préparation du son… ${Math.round(part * 100)} %`); }, () => {
+    utilisable = true;
+    if (faireEntendre) moteur.essayer(accords[1]);
+    dire('');
+  })
+    .then(anticiper)
     .catch(() => {
       // Pas de réseau, par exemple : on garde le son qui marchait.
+      const premier = !moteur.pret;
       reglages.son = moteur.son;
+      if (premier) return preparer(); // Musette se calcule sans réseau ; le choix enregistré ne change pas
       garder();
       afficher();
       dire('');
@@ -249,7 +267,7 @@ function suivre() {
   const temps = moteur.tempsCourant;
   [...$('voyants').children].forEach((v, i) => v.classList.toggle('allume', i === temps));
   [...$('accords').children].forEach((b, i) => {
-    const actif = String(moteur.enJeu && accords[i] === moteur.accord);
+    const actif = String(moteur.enJeu && accords[i] === moteur.choisi);
     if (b.getAttribute('aria-pressed') !== actif) b.setAttribute('aria-pressed', actif);
   });
   if (guide) suivreMorceau();
@@ -287,6 +305,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { ret
 
 moteur.changerRythme(reglages.rythme, tempo());
 moteur.changerDroite(reglages.droite);
+moteur.auTemps = reglages.changement === 'temps';
 accords = accordsDuTon(reglages.ton, reglages.mode);
 afficher();
 preparer();
