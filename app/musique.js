@@ -96,6 +96,11 @@ export const RYTHMES = {
     nom: 'Marche', mesure: 2, longueur: 2, tempo: 104, min: 60, max: 150,
     coups: [coup(0, 'F', .4, 1), coup(.5, 'A', .28, .85), coup(1, 'Q', .4, .95), coup(1.5, 'A', .28, .85)],
   },
+  // Proposée pour les morceaux seulement : la rangée du jeu libre est pleine.
+  marche68: {
+    nom: 'Marche 6/8', mesure: 2, longueur: 2, tempo: 104, min: 60, max: 140, ternaire: true, enMorceau: true,
+    coups: [coup(0, 'F', .5, 1), coup(2 / 3, 'A', .25, .85), coup(1, 'Q', .5, .95), coup(5 / 3, 'A', .25, .85)],
+  },
   tango: {
     nom: 'Tango', mesure: 4, longueur: 4, tempo: 112, min: 70, max: 150,
     coups: [
@@ -115,13 +120,14 @@ export const MAINS_DROITES = { aucune: 'Aucune', tenue: 'Note tenue', arpege: 'A
 // La première est un repos : elle termine chaque phrase et laisse respirer le chant.
 const CELLULES = {
   2: [[[0, 1.8]], [[0, .9], [1, .9]], [[0, .45], [.5, .45], [1, .9]], [[0, 1.4], [1.5, .45]], [[0, .9], [1, .45], [1.5, .45]]],
+  '2t': [[[0, 1.8]], [[0, .9], [1, .9]], [[0, .6], [2 / 3, .3], [1, .9]], [[0, .9], [1, .6], [5 / 3, .3]], [[0, .6], [2 / 3, .3], [1, .6], [5 / 3, .3]]],
   3: [[[0, 2.8]], [[0, 1.9], [2, .9]], [[0, .9], [1, .9], [2, .9]], [[0, 1.4], [1.5, .45], [2, .9]], [[0, 1.9], [2, .45], [2.5, .45]]],
   4: [[[0, 3.4]], [[0, 1.4], [1.5, .45], [2, 1.9]], [[0, .9], [1, .9], [2, 1.4], [3.5, .45]], [[0, .45], [.5, .45], [1, .9], [2, 1.9]], [[0, 1.9], [2, .9], [3, .9]]],
 };
 
 // Une phrase de quatre mesures : idée, réponse, idée reprise, repos.
-export function phrase(mesure, hasard = Math.random) {
-  const [repos, ...idees] = CELLULES[mesure];
+export function phrase({ mesure, ternaire }, hasard = Math.random) {
+  const [repos, ...idees] = CELLULES[ternaire ? `${mesure}t` : mesure];
   const a = Math.floor(hasard() * idees.length);
   const b = (a + 1 + Math.floor(hasard() * (idees.length - 1))) % idees.length;
   return [idees[a], idees[b], idees[a], repos];
@@ -129,9 +135,9 @@ export function phrase(mesure, hasard = Math.random) {
 
 export const convient = (midi, { racine, nature }) => INTERVALLES[nature].includes(mod12(midi - racine));
 
-export function arpege({ mesure, tempo }) {
-  const pas = tempo > 170 ? 1 : .5; // en croches, ou en noires quand le rythme est vif
-  return Array.from({ length: mesure / pas }, (_, i) => [i * pas, pas * .9]);
+export function arpege({ mesure, tempo, ternaire }) {
+  const parTemps = ternaire ? 3 : tempo > 170 ? 1 : 2; // en croches, ou en noires quand le rythme est vif
+  return Array.from({ length: mesure * parTemps }, (_, i) => [i / parTemps, .9 / parTemps]);
 }
 
 // Choisit la note suivante. `ligne` retient la dernière note et le sens du mouvement.

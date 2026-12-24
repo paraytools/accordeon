@@ -10,6 +10,9 @@ en boucle, et on change d'accord au doigt. Elle s'installe sur l'écran d'accuei
 | `app/index.html`, `app.js`, `style.css` | l'écran |
 | `app/musique.js` | accords, rythmes (valse, java, marche, tango, slow), arpège et mélodie automatiques |
 | `app/moteur.js` | enchaînement des notes, soufflet, salle, niveau de sortie |
+| `app/morceaux.js`, `app/carnet.js` | morceaux et listes : données, écrans |
+| `app/standards.js` | chansons proposées d'office |
+| `app/installation.js` | installation sur l'écran d'accueil et mise à jour |
 | `app/synthese.js` | calcul du son Musette |
 | `app/sons.js`, `app/sons/`, `app/enregistrement.js` | les six accordéons enregistrés et leur mise au format du moteur |
 | `app/calcul.js` | fil séparé qui prépare les notes |
@@ -30,6 +33,14 @@ Avant chaque envoi : `npm run sceller` (un test vérifie que c'est fait).
 
 `.github/workflows/pages.yml` publie le dossier `app/` à chaque envoi sur `main`. À faire une fois : dans le dépôt GitHub,
 Settings → Pages → Source : « GitHub Actions ».
+
+Les téléphones où l'app est installée proposent ensuite « Nouvelle version : mettre à jour », jamais pendant qu'on joue.
+
+## Morceaux et listes
+
+- Un morceau est une suite d'accords avec un nombre de mesures. Ce nombre est un repère affiché : l'accord ne change qu'au toucher.
+- Les accords sont notés par leur place dans la grille (0 à 8), pas par leur nom : changer de ton transpose tout.
+- Tout est gardé sur le téléphone, sans compte ni envoi. Effacer les données du navigateur efface les morceaux.
 
 ## Les sons
 

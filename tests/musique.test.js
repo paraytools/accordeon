@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { accordsDuTon, arpege, convient, nomTon, noteSuivante, notesDe, phrase, RYTHMES } from '../app/musique.js';
+import { enMesures, suiteDepuis, valider } from '../app/morceaux.js';
+import { STANDARDS } from '../app/standards.js';
 import { sceller } from '../outils/sceller.js';
 import { SONS } from '../app/sons.js';
 import { adapterNote } from '../app/enregistrement.js';
@@ -80,7 +82,7 @@ test('mélodie et arpège restent justes, dans l’étendue, sans répéter une 
 
 test('les notes de main droite tiennent dans la mesure', () => {
   for (const r of Object.values(RYTHMES)) for (let i = 0; i < 50; i++) {
-    for (const cellule of [...phrase(r.mesure), arpege(r)]) {
+    for (const cellule of [...phrase(r), arpege(r)]) {
       cellule.forEach(([t, d], k) => assert.ok(t + d <= (cellule[k + 1]?.[0] ?? r.mesure)));
     }
   }
@@ -110,4 +112,37 @@ test('chaque son du menu a ses fichiers', () => {
 test('la copie hors connexion est à jour (sinon : npm run sceller)', () => {
   const { avant, apres } = sceller();
   assert.equal(avant.replaceAll('\r\n', '\n'), apres.replaceAll('\r\n', '\n'));
+});
+
+test('un morceau joué librement devient une suite d’accords en mesures', () => {
+  const trace = [{ place: 1, position: 0 }, { place: 2, position: 4 }, { place: 2, position: 6 }, { place: 1, position: 7.1 }];
+  assert.deepEqual(suiteDepuis(trace, 7.4), [[1, 4], [2, 3], [1, 1]]);
+});
+
+test('des données abîmées ne bloquent pas l’app', () => {
+  const bon = { id: 'a', nom: 'A', rythme: 'valse', ton: 0, mode: 'majeur', tempo: 150, suite: [[1, 2]] };
+  assert.deepEqual(valider({ morceaux: [bon, { id: 'b' }, null, { ...bon, suite: [[12, 1]] }] }).morceaux, [bon]);
+  assert.deepEqual(valider(null).listes, []);
+});
+
+test('un accord corrigé aussitôt n’entre pas dans le morceau, une demi-mesure si', () => {
+  const trace = [{ place: 1, position: 0 }, { place: 3, position: 2 }, { place: 2, position: 2 }, { place: 1, position: 2.5 }];
+  assert.deepEqual(suiteDepuis(trace, 4.5), [[1, 2], [2, .5], [1, 2]]);
+  assert.deepEqual([.5, 1, 1.5, 3].map(enMesures), ['½', '1', '1½', '3']);
+});
+
+test('les standards sont jouables et font leur nombre de temps', () => {
+  assert.equal(valider({ morceaux: STANDARDS }).morceaux.length, STANDARDS.length);
+  assert.equal(new Set(STANDARDS.map(m => m.id)).size, STANDARDS.length);
+  // Nombre de mesures de l'app attendu d'après les partitions.
+  const attendu = {
+    's-bon-tabac': 24, 's-clair-lune': 32, 's-blonde': 20, 's-table-ronde': 26, 's-douce-nuit': 24, 's-petit-navire': 29,
+    's-cerises': 30, 's-plaisir': 16, 's-avignon': 12, 's-vive-le-vent': 32,
+  };
+  for (const m of STANDARDS) {
+    assert.equal(m.suite.reduce((s, [, n]) => s + n, 0), attendu[m.id], m.nom);
+    assert.ok(m.suite.every(([place], i) => place !== m.suite[i - 1]?.[0]), `${m.nom} : accord répété`);
+    const r = RYTHMES[m.rythme];
+    assert.ok(m.tempo >= r.min && m.tempo <= r.max);
+  }
 });

@@ -13,9 +13,13 @@
 <script type="module" src="app.js"></script>
 </head>
 <body>
-<main>
+<main id="vue-jeu">
   <h1 class="cache">Accordéon d'accompagnement</h1>
 
+  <header id="titre-morceau" class="entete" hidden>
+    <div><h2 id="nom-morceau"></h2><p id="place-liste"></p></div>
+    <button id="quitter-morceau">Jeu libre</button>
+  </header>
   <div id="rythmes" class="rythmes" role="group" aria-label="Rythme"></div>
 
   <section class="reglages">
@@ -32,21 +36,52 @@
       <button id="tempo-plus" aria-label="Plus vite">+</button>
     </div>
   </section>
-  <section class="choix">
+  <section class="choix" id="choix">
     <label>Mode <select id="mode"><option value="majeur">Majeur</option><option value="mineur">Mineur</option></select></label>
     <label>Son <select id="son"></select></label>
     <label>Main droite <select id="droite"></select></label>
   </section>
 
   <div id="voyants" class="voyants" aria-hidden="true"></div>
+  <div id="guide" class="guide" hidden>
+    <div id="suite" class="fil" role="group" aria-label="Suite des accords"></div>
+    <button id="suivant" class="suivant"><span id="suivant-quand"></span><strong id="suivant-nom"></strong></button>
+  </div>
   <div id="accords" class="accords" role="group" aria-label="Accords"></div>
   <p id="etat" class="etat" role="status"></p>
 
   <div class="commandes">
-    <button id="finir" disabled>Finir la chanson</button>
+    <button id="ouvrir-morceaux">Morceaux</button>
+    <button id="finir" disabled>Finir</button>
     <button id="arreter" disabled>Arrêter</button>
   </div>
-  <a class="credits" href="credits.html">Origine des sons</a>
+  <footer class="pied">
+    <button id="mettre-a-jour" class="lien important" hidden>Nouvelle version : mettre à jour</button>
+    <button id="installer" class="lien" hidden>Installer l'app</button>
+    <a class="lien" href="credits.html">Origine des sons</a>
+  </footer>
 </main>
+
+<main id="vue-carnet" class="carnet" hidden></main>
+
+<dialog id="aide" aria-labelledby="titre-aide">
+  <h2 id="titre-aide">Installer l'app</h2>
+  <div id="aide-ios" hidden>
+    <ol>
+      <li>Ouvrez cette page dans Safari.</li>
+      <li>Touchez « Partager » (le carré avec une flèche vers le haut).</li>
+      <li>Choisissez « Sur l'écran d'accueil », puis « Ajouter ».</li>
+    </ol>
+    <p>Installez l'app avant de créer vos morceaux : sur iPhone, ceux créés dans Safari ne passent pas dans l'app installée.</p>
+  </div>
+  <div id="aide-autre" hidden>
+    <ol>
+      <li>Ouvrez le menu du navigateur (⋮).</li>
+      <li>Choisissez « Installer l'application » ou « Ajouter à l'écran d'accueil ».</li>
+    </ol>
+    <p>Si ce choix n'apparaît pas, ouvrez cette page dans Chrome.</p>
+  </div>
+  <button id="fermer-aide">Fermer</button>
+</dialog>
 </body>
 </html>

@@ -17,6 +17,7 @@ export class Moteur {
     this.droite = 'tenue';
     this.ligne = { midi: null, sens: 1 };
     this.numero = 0; // mesure en cours dans la phrase
+    this.debuts = []; // instant où commence chaque mesure depuis le départ
     this.accord = null;
     this.enJeu = false;
     this.coups = []; // coups programmés ou en train de sonner
@@ -123,7 +124,8 @@ export class Moteur {
     if (remplace) this.#reprendreTenue();
   }
 
-  #lancer(type, midi, quand, force) {
+  // `deja` : temps déjà écoulé d'une note reprise en route, sans nouvelle attaque.
+  #lancer(type, midi, quand, force, deja = 0) {
     const source = this.ctx.createBufferSource();
     source.buffer = this.note(type, midi);
     if (type === 'droite') {
@@ -134,7 +136,11 @@ export class Moteur {
     const g = this.#gain(force, type === 'droite' ? this.mainDroite : this.mainGauche);
     source.connect(g);
     source.onended = () => g.disconnect();
-    source.start(quand);
+    source.start(quand, deja);
+    if (deja) {
+      g.gain.setValueAtTime(0, quand);
+      g.gain.linearRampToValueAtTime(force, quand + .025);
+    }
     return { source, g, midi, debut: quand, fin: Infinity };
   }
 
@@ -151,25 +157,25 @@ export class Moteur {
     voix.source.stop(quand + 7 * tau);
   }
 
-  #frapper(joue, accord, quand, duree, force) {
+  #frapper(joue, accord, quand, duree, force, deja = 0) {
     const n = notesDe(accord);
     const vivant = 1 + .06 * (Math.random() - .5);
     // D et d : note de main droite, sur un temps appuyé ou de passage.
     const voix = joue === 'D' || joue === 'd'
-      ? [this.#lancer('droite', noteSuivante(this.droite, accord, this.ligne, joue === 'D'), quand, force * vivant)]
+      ? [this.#lancer('droite', noteSuivante(this.droite, accord, this.ligne, joue === 'D'), quand, force * vivant, deja)]
       : joue === 'A'
-      ? n.accord.map((m, i) => this.#lancer('accord', m, quand + i * .002, force * vivant))
-      : [this.#lancer('basse', joue === 'F' ? n.fondamentale : n.quinte, quand, force * vivant)];
+      ? n.accord.map((m, i) => this.#lancer('accord', m, quand + i * .002, force * vivant, deja))
+      : [this.#lancer('basse', joue === 'F' ? n.fondamentale : n.quinte, quand, force * vivant, deja)];
     voix.forEach(v => this.#relacher(v, quand + duree));
     return voix;
   }
 
-  #tenir(accord, quand, final = false) {
+  #tenir(accord, quand, final = false, deja = 0) {
     if (this.tenue && this.tenue.accord === accord) return;
     const midi = accord && (this.droite === 'tenue' || final) ? notesDe(accord, this.tenue?.midi ?? this.ligne.midi ?? undefined).tenue : null;
     if (this.tenue?.midi === midi && this.tenue) { this.tenue.accord = accord; return; }
     if (this.tenue) this.#relacher(this.tenue.voix, quand, .08);
-    this.tenue = midi === null ? null : { accord, midi, voix: this.#lancer('droite', midi, quand, FORCE.tenue) };
+    this.tenue = midi === null ? null : { accord, midi, voix: this.#lancer('droite', midi, quand, FORCE.tenue, deja) };
   }
 
   // Relance la note tenue après un changement de son ou de main droite.
@@ -182,12 +188,12 @@ export class Moteur {
   // Notes de main droite entre deux coups de main gauche.
   #accompagner(coup, fin, quand, temps) {
     if (this.droite !== 'arpege' && this.droite !== 'melodie') return;
-    const { mesure } = this.rythme, position = coup.t % mesure;
-    if (this.phrase?.mesure !== mesure || (position === 0 && this.numero % 4 === 0)) {
-      this.phrase = { mesure, cellules: phrase(mesure) };
+    const { mesure, ternaire } = this.rythme, position = coup.t % mesure;
+    if (this.phrase?.rythme !== this.rythme || (position === 0 && this.numero % 4 === 0)) {
+      this.phrase = { rythme: this.rythme, cellules: phrase(this.rythme) };
     }
     const cellule = this.droite === 'arpege'
-      ? arpege({ mesure, tempo: this.tempo })
+      ? arpege({ mesure, ternaire, tempo: this.tempo })
       : this.phrase.cellules[this.numero % 4];
     for (const [t, d] of cellule) {
       if (t < position || t >= position + fin - coup.t) continue;
@@ -208,7 +214,8 @@ export class Moteur {
       this.enJeu = true;
       this.rang = 0;
       this.numero = 0;
-      this.prochain = t + .03;
+      this.debuts = [];
+      this.prochain = t + .01;
       this.neuf = true;
       this.horloge = setInterval(() => this.#avancer(), 25);
       this.#avancer();
@@ -218,40 +225,47 @@ export class Moteur {
     this.changerAccord(accord);
   }
 
+  // Le nouvel accord répond tout de suite, en glissant : ce qui sonne change de note sans nouvelle attaque.
   changerAccord(accord) {
     if (accord === this.accord) return;
     const t = this.ctx.currentTime;
     this.accord = accord;
     this.neuf = true;
     const suspendues = this.#annulerFuturs(t);
-    // Doigt un peu en retard sur le temps : le dernier coup est rejoué tout de suite.
-    const temps = 60 / this.tempo, tolerance = Math.min(.2, temps * .45);
-    const recents = this.coups.filter(c => t - c.quand < tolerance);
-    recents.forEach(c => {
+    let entendu = false;
+    this.coups.forEach(c => {
+      const reste = c.quand + c.duree - t;
       // Une note de main droite qui convient aussi au nouvel accord continue simplement.
-      if (c.droite && convient(c.voix[0].midi, accord)) return;
-      c.voix.forEach(v => this.#relacher(v, t, .015));
+      if (reste <= 0 || (c.droite && convient(c.voix[0].midi, accord))) return;
+      c.voix.forEach(v => this.#relacher(v, t, .012));
+      if (reste < .08) return;
       const joue = c.joue === 'Q' ? 'F' : c.joue;
       if (joue === 'F') this.neuf = false;
-      c.voix = this.#frapper(joue, accord, t + .005, Math.max(.12, c.duree - (t - c.quand)), c.force);
+      if (!c.droite) entendu = true;
+      c.voix = this.#frapper(joue, accord, t, reste, c.force, Math.max(.001, t - c.quand));
     });
-    if (recents.length) this.#tenir(accord, t + .005);
+    // Doigt posé dans un silence du rythme : l'accord se fait entendre doucement jusqu'au coup suivant.
+    const silence = this.prochain - t;
+    if (!entendu && silence > .06) {
+      this.coups.push({ quand: t, rang: this.rang, numero: this.numero, joue: 'A', duree: silence, force: .55, temps: this.tempsCourant, voix: this.#frapper('A', accord, t, silence, .55, .12) });
+    }
+    this.#tenir(accord, t, false, .06);
     suspendues.forEach(c => this.#ajouterDroite(c.joue, c.quand, c.duree, c.force));
-    // Une longue basse de l'accord précédent s'arrête au coup suivant.
-    this.coups.filter(c => !recents.includes(c) && c.quand <= t).forEach(c => c.voix.forEach(v => this.#relacher(v, this.prochain)));
     this.#avancer();
   }
 
   // Retire les coups pas encore entendus et reprend le motif à cet endroit.
   // Renvoie les notes de main droite qui précèdent cette reprise, à rejouer si besoin.
   #annulerFuturs(t) {
-    const futurs = this.coups.filter(c => c.quand > t + .004);
+    const seuil = t + .004;
+    const futurs = this.coups.filter(c => c.quand > seuil);
     // L'horloge audio avance par paquets : une note « future » a pu démarrer, d'où un fondu et non une coupe.
     futurs.forEach(c => c.voix.forEach(v => this.#relacher(v, t, .004)));
-    this.coups = this.coups.filter(c => c.quand <= t + .004);
+    this.coups = this.coups.filter(c => c.quand <= seuil);
+    this.debuts = this.debuts.filter(d => d <= seuil);
     const premier = futurs.find(c => !c.droite);
     if (premier) ({ rang: this.rang, quand: this.prochain, numero: this.numero } = premier);
-    if (this.tenue && this.tenue.voix.debut > t) this.tenue.accord = null;
+    if (this.tenue && this.tenue.voix.debut > seuil) { this.#relacher(this.tenue.voix, t, .004); this.tenue = null; }
     return futurs.filter(c => c.droite && c.quand < this.prochain - .001);
   }
 
@@ -263,6 +277,7 @@ export class Moteur {
     while (this.prochain < t + AVANCE) {
       const { coups, longueur } = this.rythme, coup = coups[this.rang], temps = 60 / this.tempo;
       if (this.finale && coup.t % this.rythme.mesure === 0) return this.#conclure(this.prochain);
+      if (coup.t % this.rythme.mesure === 0 && !(this.debuts.at(-1) > this.prochain - .001)) this.debuts.push(this.prochain);
       let joue = coup.joue;
       // Après un changement d'accord, la première basse est toujours la fondamentale.
       if (joue !== 'A' && this.neuf) { joue = 'F'; this.neuf = false; }
@@ -283,6 +298,19 @@ export class Moteur {
   // Vrai aussi pendant la fin de chanson, une fois le rythme arrêté.
   get enSon() {
     return this.enJeu || this.coups.some(c => c.quand + c.duree > this.ctx.currentTime);
+  }
+
+  // Nombre de mesures écoulées depuis le départ, avec sa fraction.
+  get position() {
+    const t = this.ctx.currentTime, i = this.debuts.findLastIndex(d => d <= t);
+    if (i < 0) return 0;
+    return i + Math.min(.999, (t - this.debuts[i]) / (this.rythme.mesure * 60 / this.tempo));
+  }
+
+  // Position de l'appui où tombe un accord touché maintenant.
+  get positionAppui() {
+    const parMesure = this.rythme.coups.filter(c => c.joue !== 'A' && c.t < this.rythme.mesure).length;
+    return Math.round(this.position * parMesure) / parMesure;
   }
 
   // Temps de la mesure en cours, pour les voyants.
