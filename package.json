@@ -1,0 +1,9 @@
+{
+  "name": "accordeon",
+  "private": true,
+  "description": "Accordéon : app web dédiée au son d'accordéon musette (statique, sans étape de build)",
+  "type": "module",
+  "scripts": {
+    "serve": "python -m http.server 8010"
+  }
+}
